@@ -1,0 +1,17 @@
+{
+  "name": "Nidhi Jewellers Billing",
+  "short_name": "NJ Billing",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#4a1838",
+  "theme_color": "#4a1838",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

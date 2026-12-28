@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nidhi Jewellers – Billing</title>
+<meta name="theme-color" content="#4a1838">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NJ Billing">
+<style>
+  :root{
+    --plum:#4a1838; --plum-2:#6b2752; --gold:#b8913a; --gold-soft:#f4ead3;
+    --ink:#2a1a24; --muted:#7a6a73; --line:#e8dfe4; --bg:#faf7f8; --ok:#2f7d4f; --bad:#b3261e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--plum);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px}
+  header h1{font-size:18px;margin:0;font-weight:600;letter-spacing:.3px}
+  header .gold{color:var(--gold)}
+  header .right{margin-left:auto;font-size:13px;opacity:.85}
+  .tabs{display:flex;gap:4px;margin-left:18px}
+  .tabs button{background:none;border:0;color:#fff;opacity:.7;font-size:14px;padding:6px 12px;border-radius:7px;cursor:pointer}
+  .tabs button.on{opacity:1;background:rgba(255,255,255,.14)}
+  #lock{background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+  main{display:grid;grid-template-columns:1fr 340px;gap:16px;padding:16px;height:calc(100vh - 50px)}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;min-height:0}
+  .scan{display:flex;gap:8px}
+  .scan input{flex:1;font-size:18px;padding:12px 14px;border:2px solid var(--gold);border-radius:10px;outline:none}
+  .scan input:focus{box-shadow:0 0 0 3px var(--gold-soft)}
+  .ghost{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 14px;font-size:14px;cursor:pointer;color:var(--plum);white-space:nowrap}
+  .ghost:hover{background:var(--gold-soft)}
+  .cam{display:none}
+  .camBox{width:min(92vw,480px)}
+  #camVideo{width:100%;max-height:60vh;border-radius:10px;background:#000;display:block;object-fit:cover}
+  @media (max-width: 760px), (pointer: coarse){ .scan .cam{display:block} }
+  .hint{font-size:12px;color:var(--muted);margin:6px 2px 10px}
+  .msg{font-size:13px;padding:8px 10px;border-radius:8px;margin-bottom:8px;display:none}
+  .msg.err{display:block;background:#fdecea;color:var(--bad)}
+  .msg.ok{display:block;background:#e8f4ec;color:var(--ok)}
+  .picks{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;max-height:260px;overflow:auto;display:none}
+  .pick{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+  .pick:hover{background:var(--gold-soft)}
+  .pick img,.row img,.ph{width:44px;height:44px;object-fit:cover;border-radius:6px;background:#eee;flex:none;display:block}
+  .ph{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);background:var(--gold-soft)}
+  .cart{flex:1;overflow:auto}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:12px;text-align:left;color:var(--muted);font-weight:600;padding:6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+  td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}
+  .num{text-align:right;white-space:nowrap}
+  .name{font-weight:500}
+  .sub{font-size:12px;color:var(--muted)}
+  .mrp{text-decoration:line-through;color:var(--muted);font-size:12px}
+  .qty{display:flex;align-items:center;gap:4px}
+  .qty button,.x{width:26px;height:26px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;font-size:15px}
+  .x{color:var(--bad)}
+  .empty{color:var(--muted);text-align:center;padding:50px 10px}
+  label{font-size:12px;color:var(--muted);display:block;margin:10px 0 4px}
+  .field{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+  .disc{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .disc .w{position:relative}
+  .disc .w span{position:absolute;right:10px;top:9px;color:var(--muted);font-size:14px}
+  .pay{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .pay button{padding:12px 0;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:15px;cursor:pointer}
+  .pay button.on{background:var(--plum);color:#fff;border-color:var(--plum)}
+  .totals{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;font-size:14px}
+  .totals div{display:flex;justify-content:space-between;margin:4px 0}
+  .totals .grand{font-size:22px;font-weight:700;color:var(--plum)}
+  .btn{margin-top:12px;padding:14px;border:0;border-radius:10px;background:var(--gold);color:#fff;font-size:17px;font-weight:600;cursor:pointer}
+  .btn:disabled{opacity:.5;cursor:default}
+  .link{background:none;border:0;color:var(--plum-2);text-decoration:underline;cursor:pointer;font-size:13px;margin-top:8px}
+  .spacer{flex:1}
+  .modal{position:fixed;inset:0;background:rgba(42,26,36,.45);display:none;align-items:center;justify-content:center;z-index:9}
+  .modal .box{background:#fff;border-radius:14px;padding:20px;width:380px;max-height:90vh;overflow:auto}
+  .modal h2{margin:0 0 10px;font-size:18px;color:var(--plum)}
+  .row2{display:flex;gap:8px;margin-top:14px}
+  .row2 button{flex:1;padding:12px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:15px}
+  .row2 .primary{background:var(--plum);color:#fff;border-color:var(--plum)}
+  #pinbox{background:var(--plum);z-index:20}
+  #pinbox .box{text-align:center;width:320px}
+  #pin{font-size:28px;letter-spacing:10px;text-align:center;width:100%;padding:12px;border:2px solid var(--gold);border-radius:10px;margin:8px 0}
+  #pinerr{color:var(--bad);font-size:13px;min-height:18px}
+
+  /* ---------- Bills & sales ---------- */
+  #salesView{display:none;padding:16px;height:calc(100vh - 50px);overflow:auto}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  .filters button{padding:8px 14px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font-size:14px}
+  .filters button.on{background:var(--plum);color:#fff;border-color:var(--plum)}
+  .filters input[type=date]{padding:7px 8px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+  .filters .search{flex:1;min-width:200px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+  .card .k{font-size:12px;color:var(--muted)}
+  .card .v{font-size:24px;font-weight:700;color:var(--plum);margin-top:4px}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  .split .card div.l{display:flex;justify-content:space-between;font-size:14px;margin-top:6px}
+  .bills td{font-size:13px}
+  .bills .act button,.bills .act a{font-size:12px;margin-left:6px;color:var(--plum-2);background:none;border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer;text-decoration:none}
+
+  /* ---------- Phones (desktop unchanged) ---------- */
+  @media (max-width: 760px){
+    header{flex-wrap:wrap;padding:8px 12px;gap:6px 10px}
+    header h1{font-size:16px}
+    header .right{display:none}
+    .tabs{margin-left:0;order:3;width:100%}
+    .tabs button{flex:1;font-size:14px;padding:8px 6px;background:rgba(255,255,255,.08)}
+    #who{margin-left:auto;font-size:12px !important}
+    main{display:block;height:auto;padding:10px}
+    .panel{padding:12px;margin-bottom:10px}
+    .scan{flex-wrap:wrap}
+    .scan input{font-size:16px;padding:11px 12px;min-width:0;flex:1 1 100%}
+    .scan .ghost{flex:1;height:42px;padding:0 6px}
+    .ghost{padding:0 10px;font-size:13px}
+    .hint{font-size:11px}
+    .hint > span{float:none !important;display:block;margin-top:4px}
+    .cart{overflow:visible}
+    .cart th:nth-child(3),.cart td:nth-child(3){display:none}
+    .cart th{position:static}
+    td{padding:8px 4px;font-size:13px}
+    .row img,.ph{width:38px;height:38px}
+    .qty button,.x{width:30px;height:30px}
+    .empty{padding:24px 10px}
+    aside.panel{padding-bottom:0}
+    .spacer{display:none}
+    body{padding-bottom:78px}
+    .btn{position:fixed;left:10px;right:10px;bottom:10px;margin:0;z-index:5;box-shadow:0 6px 18px rgba(42,26,36,.28)}
+    .btn[data-total]::after{content:' · ' attr(data-total)}
+    .pay button{padding:14px 0}
+    .modal .box{width:92vw}
+    #salesView{height:auto;padding:10px}
+    .filters{gap:6px}
+    .filters button{padding:8px 10px;font-size:13px}
+    .filters input[type=date]{flex:1 1 38%;min-width:0}
+    .filters .search{min-width:100%}
+    .cards{grid-template-columns:1fr 1fr;gap:8px}
+    .card .v{font-size:20px}
+    .split{grid-template-columns:1fr;gap:8px}
+    .card:has(.bills){overflow-x:auto;padding:8px}
+    .bills th:nth-child(1),.bills td:nth-child(1),.bills th:nth-child(5),.bills td:nth-child(5),.bills th:nth-child(6),.bills td:nth-child(6){display:none}
+    .bills td,.bills th{white-space:nowrap}
+  }
+
+  /* ---------- 4 x 6 inch bill ---------- */
+  #receipt{display:none}
+  @media print{
+    @page{size:4in 6in;margin:0}
+    body{background:#fff}
+    header,main,#salesView,.modal{display:none !important}
+    #receipt{display:block;width:4in;padding:0.18in 0.2in;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:10pt}
+  }
+  #receipt .c{text-align:center}
+  #receipt .shop{font-size:15pt;font-weight:700;letter-spacing:.5px}
+  #receipt .small{font-size:8pt;line-height:1.3}
+  #receipt hr{border:0;border-top:1px dashed #000;margin:5px 0}
+  #receipt table td,#receipt table th{font-size:8.5pt;padding:2px 1px 2px 5px;border:0;color:#000;position:static;vertical-align:top}
+  #receipt table td:first-child,#receipt table th:first-child{padding-left:0}
+  #receipt table th{border-bottom:1px solid #000}
+  #receipt .tot td{font-size:9.5pt}
+  #receipt .grand td{font-size:12pt;font-weight:700;border-top:1px solid #000}
+</style>
+</head>
+<body>
+<header>
+  <h1>Nidhi <span class="gold">Jewellers</span></h1>
+  <div class="tabs">
+    <button id="tabBill" class="on">Billing</button>
+    <button id="tabSales">Bills &amp; sales</button>
+  </div>
+  <div class="right" id="clock"></div>
+  <span id="who" style="font-size:13px;opacity:.9"></span>
+  <button id="lock" title="Lock the app">Lock</button>
+</header>
+
+<main id="billView">
+  <section class="panel">
+    <div class="scan">
+      <input id="scan" autocomplete="off" enterkeyhint="search" placeholder="Scan QR / barcode, or type product name or code (e.g. E1181)" autofocus>
+      <button class="ghost" id="scanGo" style="background:var(--plum);color:#fff;border-color:var(--plum)">Search</button>
+      <button class="ghost cam" id="camBtn" title="Scan a QR code with the camera">📷 Camera</button>
+      <button class="ghost" id="addCustom">+ Custom item</button>
+      <input type="file" id="camFile" accept="image/*" capture="environment" style="display:none">
+    </div>
+    <div class="hint">Scanning the same piece twice adds 1 more. Press Enter to search. Use "+ Custom item" for anything not in Shopify.
+      <span style="float:right"><span id="catinfo">Loading products…</span> · <button class="link" id="catref" style="margin:0;font-size:12px">Refresh products</button></span></div>
+    <div id="msg" class="msg"></div>
+    <div id="picks" class="picks"></div>
+    <div class="cart">
+      <table>
+        <thead><tr><th></th><th>Item</th><th class="num">Price</th><th>Qty</th><th class="num">Amount</th><th></th></tr></thead>
+        <tbody id="lines"></tbody>
+      </table>
+      <div id="empty" class="empty">Scan a product to start the bill.</div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <label>Customer name (optional)</label>
+    <input class="field" id="cname">
+    <label>Customer phone (optional)</label>
+    <input class="field" id="cphone" inputmode="tel">
+
+    <label>Discount (fill one)</label>
+    <div class="disc">
+      <div class="w"><input class="field" id="dpct" type="number" min="0" max="100" step="1" placeholder="Discount %"><span>%</span></div>
+      <div class="w"><input class="field" id="damt" type="number" min="0" step="1" placeholder="Discount ₹"><span>₹</span></div>
+    </div>
+
+    <label>Payment</label>
+    <div class="pay" id="pay"></div>
+
+    <div class="totals">
+      <div><span>Items</span><span id="tcount">0</span></div>
+      <div><span>Subtotal</span><span id="tsub">₹0</span></div>
+      <div><span id="tdlabel">Discount</span><span id="tdisc">₹0</span></div>
+      <div class="grand"><span>Total</span><span id="ttotal">₹0</span></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="done" disabled>Complete sale</button>
+    <button class="link" id="reprint" style="display:none">Reprint last bill</button>
+    <button class="link" id="clear">Clear bill</button>
+  </aside>
+</main>
+
+<section id="salesView">
+  <div class="filters">
+    <button data-r="today" class="on">Today</button>
+    <button data-r="yesterday">Yesterday</button>
+    <button data-r="month">This month</button>
+    <button data-r="lastmonth">Last month</button>
+    <input type="date" id="from"> to <input type="date" id="to">
+    <button id="go">Show</button>
+    <input class="field search" id="q" placeholder="Search bill no, customer, phone, item…">
+  </div>
+  <div id="smsg" class="msg"></div>
+  <div class="cards">
+    <div class="card"><div class="k">Total sales</div><div class="v" id="kTotal">₹0</div></div>
+    <div class="card"><div class="k">Bills</div><div class="v" id="kBills">0</div></div>
+    <div class="card"><div class="k">Items sold</div><div class="v" id="kItems">0</div></div>
+    <div class="card"><div class="k">Discount given</div><div class="v" id="kDisc">₹0</div></div>
+  </div>
+  <div class="split">
+    <div class="card"><div class="k">By payment</div><div id="byPay"></div></div>
+    <div class="card"><div class="k">By staff</div><div id="byStaff"></div></div>
+  </div>
+  <div class="card">
+    <table class="bills">
+      <thead><tr><th>Date</th><th>Time</th><th>Bill</th><th>Customer</th><th>Items</th><th>Staff</th><th>Payment</th><th class="num">Total</th><th></th></tr></thead>
+      <tbody id="billRows"></tbody>
+    </table>
+    <div id="noBills" class="empty">No bills for these dates.</div>
+  </div>
+</section>
+
+<div class="modal" id="custom">
+  <div class="box">
+    <h2>Add custom item</h2>
+    <div class="sub">For anything that isn't in Shopify. It's added to this bill only.</div>
+    <label>Item name</label>
+    <input class="field" id="xname" placeholder="e.g. Repair charge, Gift box">
+    <label>Price (₹ each)</label>
+    <input class="field" id="xprice" type="number" min="1" step="1">
+    <label>Quantity</label>
+    <input class="field" id="xqty" type="number" min="1" step="1" value="1">
+    <div id="xerr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:6px"></div>
+    <div class="row2">
+      <button id="xno">Cancel</button>
+      <button id="xyes" class="primary">Add to bill</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="camModal">
+  <div class="box camBox">
+    <h2>Scan with camera</h2>
+    <video id="camVideo" playsinline muted autoplay></video>
+    <div id="camHint" class="sub" style="margin-top:8px;min-height:34px">Point the camera at the QR code.</div>
+    <div class="row2">
+      <button id="camPhoto">Take photo instead</button>
+      <button id="camClose" class="primary">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="confirm">
+  <div class="box">
+    <h2>Complete this sale?</h2>
+    <div id="csum"></div>
+    <div class="row2">
+      <button id="cno">Back</button>
+      <button id="cyes" class="primary">Save &amp; print</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="saved">
+  <div class="box">
+    <h2 id="stitle">Sale saved</h2>
+    <div id="ssum" class="sub"></div>
+    <div class="row2">
+      <button id="sprint">Print again</button>
+      <button id="snew" class="primary">New bill</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="pinbox" style="display:flex">
+  <div class="box">
+    <h2>Nidhi Jewellers · Billing</h2>
+    <div class="sub">Enter your staff PIN</div>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <div id="pinerr"></div>
+    <div class="row2"><button id="pingo" class="primary">Unlock</button></div>
+  </div>
+</div>
+
+<div id="receipt"></div>
+
+<script>
+  var SHOP = null;
+  var cart = [];          // {key, variantId|null, productTitle, variantTitle, price, mrp, image, quantity, custom}
+  var payment = null;
+  var busy = false;
+  var lastBill = null;
+  var customSeq = 0;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function money(n){ n = Math.round(n*100)/100; return '₹' + n.toLocaleString('en-IN',{minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits:2}); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function msg(text, kind){ var m=$('msg'); m.textContent=text||''; m.className='msg'+(text?' '+(kind||'err'):''); }
+  function modalOpen(){ return Array.prototype.some.call(document.querySelectorAll('.modal'), function(m){ return m.style.display==='flex'; }); }
+  function focusScan(){ if(!modalOpen() && $('billView').style.display!=='none') $('scan').focus(); }
+
+  // Google Apps Script back end (Shopify, Drive, sales sheet, PINs)
+  var API = 'https://script.google.com/macros/s/AKfycbxE5DD-RzqdbVwDCJVmo3zHIQH8yF_pxAWgytW9POMGvBYPGgqS7yaSJJu_rXJKjG1L/exec';
+  var TOKEN = null;
+  try { TOKEN = localStorage.getItem('nj_token'); } catch(e) {}
+
+  function call(fn, arg){
+    return fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, arg: arg }) })
+      .catch(function(){ throw 'No internet connection – please try again.'; })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (!d.ok) {
+          var m = String(d.error || 'Something went wrong');
+          if (m.indexOf('SESSION_EXPIRED') > -1) { showPin('Please enter the PIN again.'); m = 'Locked – enter the PIN'; }
+          throw m;
+        }
+        return d.result;
+      });
+  }
+
+  // ---------- staff PIN ----------
+  var STAFF = '';
+  function setWho(n){ STAFF = n || ''; $('who').textContent = STAFF ? 'Logged in: ' + STAFF : ''; }
+  function showPin(err){
+    TOKEN = null; setWho(''); try { localStorage.removeItem('nj_token'); } catch(e) {}
+    $('pinerr').textContent = err || ''; $('pin').value = '';
+    $('pinbox').style.display = 'flex'; setTimeout(function(){ $('pin').focus(); }, 50);
+  }
+  function unlock(){
+    var p = $('pin').value.trim(); if(!p) return;
+    $('pingo').disabled = true; $('pinerr').textContent = '';
+    call('login', p).then(function(r){
+      TOKEN = r.token; setWho(r.name); try { localStorage.setItem('nj_token', r.token); } catch(e) {}
+      $('pinbox').style.display = 'none'; focusScan(); loadCatalog(false);
+    }).catch(function(e){ $('pinerr').textContent = e; $('pin').value=''; $('pin').focus(); })
+      .then(function(){ $('pingo').disabled = false; });
+  }
+  $('pingo').onclick = unlock;
+  $('pin').addEventListener('keydown', function(e){ if(e.key==='Enter') unlock(); });
+  $('lock').onclick = function(){ showPin(''); };
+  if (TOKEN) {
+    call('checkSession', TOKEN).then(function(name){ if(name){ setWho(name); $('pinbox').style.display='none'; focusScan(); loadCatalog(false); } else showPin(''); })
+      .catch(function(){ showPin(''); });
+  } else { setTimeout(function(){ $('pin').focus(); }, 50); }
+
+  // ---------- setup ----------
+  call('getShopInfo').then(function(info){
+    SHOP = info;
+    $('pay').innerHTML = info.paymentTypes.map(function(p){ return '<button data-p="'+esc(p)+'">'+esc(p)+'</button>'; }).join('');
+    $('pay').onclick = function(e){
+      var p = e.target.getAttribute('data-p'); if(!p) return;
+      payment = p;
+      Array.prototype.forEach.call($('pay').children, function(b){ b.classList.toggle('on', b.getAttribute('data-p')===p); });
+      render(); focusScan();
+    };
+  }).catch(function(e){ msg(e); });
+
+  setInterval(function(){ $('clock').textContent = new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}); }, 1000);
+
+  // ---------- tabs ----------
+  function showTab(sales){
+    $('billView').style.display = sales ? 'none' : 'grid';
+    $('salesView').style.display = sales ? 'block' : 'none';
+    $('tabBill').classList.toggle('on', !sales); $('tabSales').classList.toggle('on', sales);
+    if (sales) loadSales(); else focusScan();
+  }
+  $('tabBill').onclick = function(){ showTab(false); };
+  $('tabSales').onclick = function(){ showTab(true); };
+
+  // ---------- product list kept in the browser (instant scans) ----------
+  var CAT = null, BYCODE = {}, catLoading = false;
+  function loadCatalog(refresh){
+    if (!TOKEN || catLoading) return;
+    catLoading = true; $('catinfo').textContent = refresh ? 'Refreshing products…' : 'Loading products…';
+    call('getCatalog', {token: TOKEN, refresh: !!refresh}).then(function(json){
+      var d = JSON.parse(json), idx = {};
+      CAT = d.rows.map(function(r){
+        var it = {variantId:r[0], productTitle:r[1], variantTitle:r[2], price:r[3], mrp:r[4], sku:r[5], barcode:r[6], image:r[7]};
+        it._t = (r[1] + ' ' + r[2] + ' ' + r[5]).toLowerCase();
+        if (r[6]) idx[String(r[6]).toLowerCase()] = it;
+        if (r[5] && !idx[String(r[5]).toLowerCase()]) idx[String(r[5]).toLowerCase()] = it;
+        return it;
+      });
+      BYCODE = idx;
+      var t = new Date(d.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+      $('catinfo').textContent = CAT.length + ' products ready (updated ' + t + ')';
+    }).catch(function(e){ $('catinfo').textContent = 'Product list not loaded – scans will be slower'; })
+      .then(function(){ catLoading = false; });
+  }
+  $('catref').onclick = function(){ loadCatalog(true); focusScan(); };
+  setInterval(function(){ loadCatalog(false); }, 30 * 60 * 1000);
+
+  function localFind(raw){
+    if (!CAT) return null;
+    var c = String(raw).trim();
+    if (c.indexOf('/') > -1) c = c.split('/').pop();
+    c = c.split('?')[0].toLowerCase();
+    if (BYCODE[c]) return [BYCODE[c]];
+    var words = c.split(/\s+/).filter(Boolean);
+    return CAT.filter(function(it){ return words.every(function(w){ return it._t.indexOf(w) > -1; }); }).slice(0, 20);
+  }
+
+  // ---------- scanning ----------
+  function doScan(){
+    var code = $('scan').value.trim();
+    $('scan').value = '';
+    if(!code) return;
+    $('picks').style.display = 'none';
+    var local = localFind(code);
+    if (local && local.length === 1) { add(local[0]); return; }
+    if (local && local.length > 1) { showPicks(local); return; }
+    msg('Looking up ' + code + '…', 'ok');
+    call('lookupCode', {token: TOKEN, code: code}).then(function(res){
+      if (CAT && res.items && res.items.length) loadCatalog(true);
+      var items = res.items || [];
+      if(!items.length){ msg('No product found for "' + code + '". Try typing the name, or add it as a custom item.'); beep(false); return; }
+      if(items.length === 1){ add(items[0]); return; }
+      showPicks(items);
+    }).catch(function(err){ msg(err); beep(false); });
+  }
+  $('scan').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); doScan(); } });
+  $('scanGo').onclick = function(){ doScan(); focusScan(); };
+
+  // ---------- camera: photo of a QR code -> code ----------
+  var jsQRLoading = null;
+  function loadJsQR(){
+    if (window.jsQR) return Promise.resolve();
+    if (!jsQRLoading) jsQRLoading = new Promise(function(res, rej){
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+      s.onload = res; s.onerror = function(){ jsQRLoading = null; rej('Could not load the QR reader. Check the internet.'); };
+      document.head.appendChild(s);
+    });
+    return jsQRLoading;
+  }
+  function fileToImage(file){
+    return new Promise(function(res, rej){
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function(){ res(img); };
+      img.onerror = function(){ rej('Could not open the photo.'); };
+      img.src = url;
+    });
+  }
+  function decodePhoto(file){
+    return fileToImage(file).then(function(img){
+      var tryNative = ('BarcodeDetector' in window)
+        ? new window.BarcodeDetector().detect(img).then(function(r){ return r && r.length ? r[0].rawValue : null; }).catch(function(){ return null; })
+        : Promise.resolve(null);
+      return tryNative.then(function(code){
+        if (code) return code;
+        return loadJsQR().then(function(){
+          var sizes = [1200, 2000, 3000];
+          for (var i = 0; i < sizes.length; i++){
+            var scale = Math.min(1, sizes[i] / Math.max(img.naturalWidth, img.naturalHeight));
+            var w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+            var c = document.createElement('canvas'); c.width = w; c.height = h;
+            var ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
+            var r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
+            if (r && r.data) return r.data;
+            if (scale === 1) break;
+          }
+          return null;
+        });
+      });
+    });
+  }
+  // Live camera scanner (falls back to taking a photo)
+  var camStream = null, camTimer = null, camDetector = null, lastCode = '', lastAt = 0, camBusy = false;
+  function camHint(t){ $('camHint').textContent = t; }
+  function openCam(){
+    $('camModal').style.display = 'flex'; camHint('Starting camera…');
+    $('camVideo').style.display = 'block';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFailed(); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }).then(function(stream){
+      camStream = stream; var v = $('camVideo'); v.srcObject = stream; v.play();
+      var ready = Promise.resolve();
+      if ('BarcodeDetector' in window) {
+        try { camDetector = new window.BarcodeDetector({ formats: ['qr_code','code_128','ean_13','ean_8','upc_a','code_39'] }); }
+        catch(e) { try { camDetector = new window.BarcodeDetector(); } catch(e2) { camDetector = null; } }
+      }
+      if (!camDetector) ready = loadJsQR();
+      ready.then(function(){ camHint('Point the camera at the QR code.'); camTimer = setInterval(camTick, 250); })
+        .catch(function(e){ camHint(String(e)); });
+    }).catch(camFailed);
+  }
+  function camFailed(){
+    $('camVideo').style.display = 'none';
+    camHint('Camera not available. Allow camera access for this site in your browser settings, or tap "Take photo instead".');
+  }
+  function camTick(){
+    var v = $('camVideo'); if (camBusy || !v.videoWidth) return;
+    camBusy = true;
+    var done = function(code){ camBusy = false; if (code) camGot(code); };
+    if (camDetector) {
+      camDetector.detect(v).then(function(r){ done(r && r.length ? r[0].rawValue : null); }).catch(function(){ done(null); });
+    } else {
+      var w = 640, h = Math.round(v.videoHeight * 640 / v.videoWidth);
+      var c = camTick.c || (camTick.c = document.createElement('canvas')); c.width = w; c.height = h;
+      var ctx = c.getContext('2d'); ctx.drawImage(v, 0, 0, w, h);
+      var r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+      done(r && r.data ? r.data : null);
+    }
+  }
+  function camGot(code){
+    var now = Date.now();
+    if (code === lastCode && now - lastAt < 2500) return;
+    lastCode = code; lastAt = now;
+    $('scan').value = code; doScan();
+    setTimeout(function(){ camHint(($('msg').textContent || ('Scanned ' + code)) + ' — scan the next piece, or tap Done.'); }, 150);
+  }
+  function closeCam(){
+    clearInterval(camTimer); camTimer = null;
+    if (camStream) { camStream.getTracks().forEach(function(t){ t.stop(); }); camStream = null; }
+    $('camModal').style.display = 'none'; focusScan();
+  }
+  $('camBtn').onclick = openCam;
+  $('camClose').onclick = closeCam;
+  $('camPhoto').onclick = function(){ closeCam(); $('camFile').value = ''; $('camFile').click(); };
+  $('camFile').onchange = function(){
+    var f = $('camFile').files && $('camFile').files[0]; if (!f) return;
+    msg('Reading QR code…', 'ok');
+    decodePhoto(f).then(function(code){
+      if (!code) { msg('No QR code found in the photo. Hold the phone closer so the code fills most of the photo, and try again.'); beep(false); return; }
+      $('scan').value = code; doScan();
+    }).catch(function(e){ msg(String(e)); beep(false); });
+  };
+
+  function showPicks(items){
+    msg('Several matches – click the right one:', 'ok');
+    var box = $('picks');
+    box.innerHTML = items.map(function(it, i){
+      return '<div class="pick" data-i="'+i+'">'+(it.image?'<img src="'+esc(it.image)+'">':'<div class="ph"></div>')+
+        '<div style="flex:1"><div class="name">'+esc(it.productTitle)+'</div><div class="sub">'+
+        esc([it.variantTitle && ('Size '+it.variantTitle), it.barcode].filter(Boolean).join(' · '))+'</div></div>'+
+        '<div class="num">'+money(it.price)+'</div></div>';
+    }).join('');
+    box.style.display = 'block';
+    box.onclick = function(e){
+      var el = e.target.closest('.pick'); if(!el) return;
+      add(items[+el.getAttribute('data-i')]);
+      box.style.display = 'none';
+    };
+  }
+
+  function add(item){
+    var line = cart.find(function(l){ return l.variantId && l.variantId === item.variantId; });
+    if(line) line.quantity++;
+    else cart.push(Object.assign({quantity:1, key: item.variantId}, item));
+    msg('Added: ' + item.productTitle + (item.variantTitle ? ' (' + item.variantTitle + ')' : ''), 'ok');
+    beep(true); render(); focusScan();
+  }
+
+  function beep(ok){
+    try{
+      var a = new (window.AudioContext||window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+      o.frequency.value = ok ? 1200 : 300; g.gain.value = 0.08; o.connect(g); g.connect(a.destination);
+      o.start(); o.stop(a.currentTime + (ok ? 0.08 : 0.3));
+    }catch(e){}
+  }
+
+  // ---------- custom item ----------
+  $('addCustom').onclick = function(){
+    $('xname').value=''; $('xprice').value=''; $('xqty').value='1'; $('xerr').textContent='';
+    $('custom').style.display='flex'; setTimeout(function(){ $('xname').focus(); }, 50);
+  };
+  $('xno').onclick = function(){ $('custom').style.display='none'; focusScan(); };
+  function addCustom(){
+    var name = $('xname').value.trim(), price = Math.round(Number($('xprice').value)*100)/100, qty = parseInt($('xqty').value,10)||1;
+    if(!name){ $('xerr').textContent='Enter the item name.'; return; }
+    if(!(price>0)){ $('xerr').textContent='Enter a price.'; return; }
+    cart.push({ key: 'custom-' + (++customSeq), variantId: null, custom: true, productTitle: name, variantTitle: '', price: price, mrp: null, image: '', quantity: Math.max(1, qty) });
+    $('custom').style.display='none';
+    msg('Added custom item: ' + name, 'ok'); beep(true); render(); focusScan();
+  }
+  $('xyes').onclick = addCustom;
+  ['xname','xprice','xqty'].forEach(function(id){ $(id).addEventListener('keydown', function(e){ if(e.key==='Enter') addCustom(); }); });
+
+  // ---------- cart ----------
+  $('lines').onclick = function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var i = +b.getAttribute('data-i'), act = b.getAttribute('data-a');
+    if(act==='+') cart[i].quantity++;
+    if(act==='-') cart[i].quantity = Math.max(1, cart[i].quantity-1);
+    if(act==='x') cart.splice(i,1);
+    render(); focusScan();
+  };
+  // Only one discount box is used at a time: typing in one clears the other.
+  $('dpct').oninput = function(){ if($('dpct').value) $('damt').value=''; render(); };
+  $('damt').oninput = function(){ if($('damt').value) $('dpct').value=''; render(); };
+
+  function discountInput(){
+    var p = Number($('dpct').value)||0, a = Number($('damt').value)||0;
+    if (p > 0) return { type: 'percent', value: Math.min(p, 100) };
+    if (a > 0) return { type: 'amount', value: a };
+    return { type: 'percent', value: 0 };
+  }
+  function totals(){
+    var sub = cart.reduce(function(s,l){ return s + l.price*l.quantity; }, 0);
+    var d = discountInput(), disc = 0;
+    if (d.type==='percent') disc = Math.round(sub*d.value/100);
+    else disc = Math.min(Math.round(d.value), sub);
+    return { sub: sub, disc: disc, d: d, total: Math.round((sub-disc)*100)/100, count: cart.reduce(function(s,l){return s+l.quantity;},0) };
+  }
+
+  function render(){
+    $('lines').innerHTML = cart.map(function(l,i){
+      return '<tr class="row"><td>'+(l.image?'<img src="'+esc(l.image)+'">':'<div class="ph">'+(l.custom?'Custom':'')+'</div>')+'</td>'+
+        '<td><div class="name">'+esc(l.productTitle)+'</div><div class="sub">'+esc(l.custom?'Custom item (not in Shopify)':(l.variantTitle?('Size '+l.variantTitle):''))+'</div></td>'+
+        '<td class="num">'+money(l.price)+(l.mrp && l.mrp>l.price ? '<div class="mrp">'+money(l.mrp)+'</div>' : '')+'</td>'+
+        '<td><div class="qty"><button data-a="-" data-i="'+i+'">−</button><b>'+l.quantity+'</b><button data-a="+" data-i="'+i+'">+</button></div></td>'+
+        '<td class="num"><b>'+money(l.price*l.quantity)+'</b></td>'+
+        '<td><button class="x" data-a="x" data-i="'+i+'" title="Remove">×</button></td></tr>';
+    }).join('');
+    $('empty').style.display = cart.length ? 'none' : 'block';
+    var t = totals();
+    $('tcount').textContent = t.count;
+    $('tsub').textContent = money(t.sub);
+    $('tdlabel').textContent = t.disc && t.d.type==='percent' ? 'Discount (' + t.d.value + '%)' : 'Discount';
+    $('tdisc').textContent = t.disc ? '− ' + money(t.disc) : '₹0';
+    $('ttotal').textContent = money(t.total);
+    $('done').disabled = !cart.length || !payment || busy;
+    $('done').textContent = busy ? 'Saving…' : (!payment && cart.length ? 'Choose payment' : 'Complete sale');
+    if (cart.length && !busy) $('done').setAttribute('data-total', money(t.total)); else $('done').removeAttribute('data-total');
+  }
+
+  $('clear').onclick = function(){ if(!cart.length || window.confirm('Clear this bill?')) reset(); };
+  function reset(){
+    cart = []; payment = null; $('dpct').value=''; $('damt').value=''; $('cname').value=''; $('cphone').value='';
+    Array.prototype.forEach.call($('pay').children, function(b){ b.classList.remove('on'); });
+    msg(''); $('picks').style.display='none'; render(); focusScan();
+  }
+
+  // ---------- complete ----------
+  $('done').onclick = function(){
+    var t = totals();
+    $('csum').innerHTML = '<div class="totals" style="border:0;margin:0;padding:0">'+
+      '<div><span>Items</span><span>'+t.count+'</span></div>'+
+      (t.disc?'<div><span>Discount</span><span>− '+money(t.disc)+'</span></div>':'')+
+      '<div class="grand"><span>Total</span><span>'+money(t.total)+'</span></div>'+
+      '<div><span>Payment</span><b>'+esc(payment)+'</b></div></div>';
+    $('confirm').style.display='flex';
+  };
+  $('cno').onclick = function(){ $('confirm').style.display='none'; focusScan(); };
+  $('cyes').onclick = function(){
+    if(busy) return;
+    busy = true; $('cyes').disabled = true; $('confirm').style.display='none'; render();
+    var t = totals();
+    var cname = $('cname').value.trim(), cphone = $('cphone').value.trim();
+    var sale = {
+      token: TOKEN,
+      lines: cart.map(function(l){ return l.custom ? {title:l.productTitle, quantity:l.quantity, price:l.price} : {variantId:l.variantId, quantity:l.quantity, price:l.price}; }),
+      discountType: t.d.type, discountValue: t.d.value,
+      payment: payment, customerName: cname, customerPhone: cphone
+    };
+    call('completeSale', sale).then(function(res){
+      lastBill = buildBill(res, t);
+      $('receipt').innerHTML = lastBill;
+      $('stitle').textContent = 'Sale saved · ' + res.orderName;
+      $('ssum').innerHTML = 'Recorded in Shopify and stock reduced.<br>Total ' + money(res.total) + ' · ' + esc(payment) + '<br><span id="drive">Saving bill to Google Drive…</span>';
+      $('saved').style.display = 'flex';
+      $('reprint').style.display = 'inline';
+      setTimeout(function(){ window.print(); }, 300);
+      var summary = {
+        orderName: res.orderName, orderId: res.orderId, payment: payment, customerName: cname, customerPhone: cphone,
+        items: cart.map(function(l){ return l.productTitle + (l.variantTitle?' ('+l.variantTitle+')':'') + ' x' + l.quantity; }).join('; '),
+        itemCount: t.count, subtotal: t.sub, discount: t.disc, total: res.total
+      };
+      call('saveBill', {token: TOKEN, html: lastBill, summary: summary}).then(function(){
+        var el = $('drive'); if (el) el.textContent = 'Bill saved to Google Drive.';
+      }).catch(function(err){
+        var el = $('drive'); if (el) el.textContent = 'Sale is saved in Shopify, but the bill could not be saved to Drive: ' + err;
+      });
+    }).catch(function(err){
+      msg(err + ' — the sale was NOT saved. Check the internet and try again.');
+      beep(false);
+    }).then(function(){ busy = false; $('cyes').disabled = false; render(); });
+  };
+  $('sprint').onclick = function(){ window.print(); };
+  $('snew').onclick = function(){ $('saved').style.display='none'; reset(); };
+  $('reprint').onclick = function(){ if(lastBill){ $('receipt').innerHTML = lastBill; window.print(); } };
+
+  // Spread the bill discount across lines (like the invoice's Discount column).
+  function lineDiscounts(t){
+    var left = t.disc, out = [];
+    cart.forEach(function(l, i){
+      var amt = l.price*l.quantity, d;
+      if(i === cart.length-1) d = Math.round(left);
+      else { d = t.sub ? Math.round(t.disc*amt/t.sub) : 0; left -= d; }
+      out.push(d);
+    });
+    return out;
+  }
+
+  function buildBill(res, t){
+    var ld = lineDiscounts(t), anyDisc = t.disc > 0;
+    var date = new Date(res.createdAt || Date.now()).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+    var rows = cart.map(function(l,i){
+      var amt = l.price*l.quantity - ld[i];
+      return '<tr><td>'+esc(l.productTitle)+(l.variantTitle?' <i>('+esc(l.variantTitle)+')</i>':'')+'</td>'+
+        '<td class="num">'+l.quantity+'</td><td class="num">'+money(l.price)+'</td>'+
+        (anyDisc?'<td class="num">'+(ld[i]?money(ld[i]):'–')+'</td>':'')+
+        '<td class="num">'+money(amt)+'</td></tr>';
+    }).join('');
+    var savedMrp = cart.reduce(function(s,l){ return s + (l.mrp && l.mrp>l.price ? (l.mrp-l.price)*l.quantity : 0); }, 0) + t.disc;
+    var cname = $('cname').value.trim(), cphone = $('cphone').value.trim();
+    var discLabel = t.d.type==='percent' ? 'Discount (' + t.d.value + '%)' : 'Discount';
+    return ''+
+      '<div class="c shop">'+esc(SHOP.name)+'</div>'+
+      '<div class="c small">'+esc(SHOP.address)+'<br>'+esc(SHOP.phone)+' · '+esc(SHOP.website)+'<br>GSTIN: '+esc(SHOP.gstin)+'</div>'+
+      '<hr><div class="small" style="display:flex;justify-content:space-between"><span>Bill: <b>'+esc(res.orderName)+'</b></span><span>'+esc(date)+'</span></div>'+
+      (cname||cphone ? '<div class="small">Customer: '+esc([cname,cphone].filter(Boolean).join(' · '))+'</div>' : '')+
+      (res.staff ? '<div class="small">Billed by: '+esc(res.staff)+'</div>' : '')+
+      '<hr><table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th>'+(anyDisc?'<th class="num">Disc</th>':'')+'<th class="num">Amount</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<hr><table class="tot">'+
+        '<tr><td>Subtotal</td><td class="num">'+money(t.sub)+'</td></tr>'+
+        (anyDisc?'<tr><td>'+esc(discLabel)+'</td><td class="num">− '+money(t.disc)+'</td></tr>':'')+
+        '<tr class="grand"><td>TOTAL</td><td class="num">'+money(res.total)+'</td></tr>'+
+        '<tr><td>Paid by</td><td class="num">'+esc(payment)+'</td></tr>'+
+      '</table>'+
+      (savedMrp>0.5 ? '<div class="c small" style="margin-top:4px">You saved '+money(savedMrp)+' on MRP</div>' : '')+
+      '<hr><div class="c small">'+esc(SHOP.footer)+'</div>';
+  }
+
+  // ---------- Bills & sales ----------
+  var SALES = [];
+  function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function setRange(r){
+    var now = new Date(), f, t;
+    if (r==='today'){ f = t = ymd(now); }
+    else if (r==='yesterday'){ var y = new Date(now); y.setDate(y.getDate()-1); f = t = ymd(y); }
+    else if (r==='month'){ f = ymd(new Date(now.getFullYear(), now.getMonth(), 1)); t = ymd(now); }
+    else if (r==='lastmonth'){ f = ymd(new Date(now.getFullYear(), now.getMonth()-1, 1)); t = ymd(new Date(now.getFullYear(), now.getMonth(), 0)); }
+    $('from').value = f; $('to').value = t;
+    Array.prototype.forEach.call(document.querySelectorAll('.filters [data-r]'), function(b){ b.classList.toggle('on', b.getAttribute('data-r')===r); });
+  }
+  setRange('today');
+  Array.prototype.forEach.call(document.querySelectorAll('.filters [data-r]'), function(b){
+    b.onclick = function(){ setRange(b.getAttribute('data-r')); loadSales(); };
+  });
+  $('go').onclick = function(){ Array.prototype.forEach.call(document.querySelectorAll('.filters [data-r]'), function(b){ b.classList.remove('on'); }); loadSales(); };
+  $('q').oninput = function(){ showSales(); };
+
+  function smsg(text, kind){ var m=$('smsg'); m.textContent=text||''; m.className='msg'+(text?' '+(kind||'err'):''); }
+  function loadSales(){
+    if (!TOKEN) return;
+    smsg('Loading bills…', 'ok');
+    call('getSales', {token: TOKEN, from: $('from').value, to: $('to').value || $('from').value}).then(function(res){
+      SALES = res.rows || []; smsg(''); showSales();
+    }).catch(function(e){ smsg(e); });
+  }
+  function group(rows, key){
+    var g = {};
+    rows.forEach(function(r){ var k = r[key] || '—'; g[k] = g[k] || {n:0, total:0}; g[k].n++; g[k].total += r.total; });
+    return Object.keys(g).sort().map(function(k){ return '<div class="l"><span>'+esc(k)+' <span class="sub">('+g[k].n+(g[k].n===1?' bill':' bills')+')</span></span><b>'+money(g[k].total)+'</b></div>'; }).join('') || '<div class="sub" style="margin-top:6px">—</div>';
+  }
+  function showSales(){
+    var q = $('q').value.trim().toLowerCase();
+    var rows = !q ? SALES : SALES.filter(function(r){ return [r.bill, r.customer, r.phone, r.items, r.staff, r.payment].join(' ').toLowerCase().indexOf(q) > -1; });
+    $('kTotal').textContent = money(rows.reduce(function(s,r){ return s + r.total; }, 0));
+    $('kBills').textContent = rows.length;
+    $('kItems').textContent = rows.reduce(function(s,r){ return s + r.count; }, 0);
+    $('kDisc').textContent = money(rows.reduce(function(s,r){ return s + r.discount; }, 0));
+    $('byPay').innerHTML = group(rows, 'payment');
+    $('byStaff').innerHTML = group(rows, 'staff');
+    $('billRows').innerHTML = rows.map(function(r){
+      return '<tr><td>'+esc(r.date)+'</td><td>'+esc(r.time)+'</td><td><b>'+esc(r.bill)+'</b></td><td>'+esc([r.customer, r.phone].filter(Boolean).join(' · '))+'</td>'+
+        '<td class="sub" style="max-width:280px">'+esc(r.items)+'</td><td>'+esc(r.staff)+'</td><td>'+esc(r.payment)+'</td><td class="num"><b>'+money(r.total)+'</b></td>'+
+        '<td class="act num"><button data-row="'+r.row+'">Reprint</button>'+(r.pdf?'<a href="'+esc(r.pdf)+'" target="_blank">Day PDF</a>':'')+'</td></tr>';
+    }).join('');
+    $('noBills').style.display = rows.length ? 'none' : 'block';
+  }
+  $('billRows').onclick = function(e){
+    var b = e.target.closest('button[data-row]'); if(!b) return;
+    b.disabled = true; b.textContent = 'Loading…';
+    call('getBillHtml', {token: TOKEN, row: b.getAttribute('data-row')}).then(function(html){
+      $('receipt').innerHTML = html; window.print();
+    }).catch(function(e){ smsg(e); }).then(function(){ b.disabled = false; b.textContent = 'Reprint'; });
+  };
+
+  document.addEventListener('click', function(e){ if(!e.target.closest('input,select,.modal,#salesView')) setTimeout(focusScan, 0); });
+  render();
+</script>
+</body>
+</html>
