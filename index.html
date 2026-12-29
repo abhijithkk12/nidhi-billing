@@ -89,6 +89,7 @@
   .modal .box{background:#fff;border-radius:14px;padding:20px;width:380px;max-height:90vh;max-height:calc(100dvh - 16px);overflow:auto}
   .modal h2{margin:0 0 10px;font-size:18px;color:var(--plum)}
   .row2{display:flex;gap:8px;margin-top:14px}
+  .waBtn{display:block;margin-top:14px;padding:14px;border-radius:9px;background:#128c4a;color:#fff;text-align:center;text-decoration:none;font-size:16px;font-weight:600}
   .row2 button{flex:1;padding:12px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:15px}
   .row2 .primary{background:var(--plum);color:#fff;border-color:var(--plum)}
   #pinbox{background:var(--plum);z-index:20}
@@ -316,6 +317,7 @@
   <div class="box">
     <h2 id="stitle">Sale saved</h2>
     <div id="ssum" class="sub"></div>
+    <a id="swa" class="waBtn" target="_blank" rel="noopener">Send bill on WhatsApp</a>
     <div class="row2">
       <button id="sprint">Print again</button>
       <button id="snew" class="primary">New bill</button>
@@ -762,6 +764,7 @@
     call('completeSale', sale).then(function(res){
       lastBill = buildBill(res, t);
       $('receipt').innerHTML = lastBill;
+      $('swa').href = waLink(res, t, cname, cphone);
       $('stitle').textContent = 'Sale saved · ' + res.orderName;
       $('ssum').innerHTML = 'Recorded in Shopify and stock reduced.<br>Total ' + money(res.total) + ' · ' + esc(payment) + '<br><span id="drive">Saving bill to Google Drive…</span><br><span id="wa"></span>';
       $('saved').style.display = 'flex';
@@ -783,6 +786,20 @@
       beep(false);
     }).then(function(){ busy = false; $('cyes').disabled = false; render(); });
   };
+  // Opens the customer's WhatsApp chat with the bill typed in; staff tap Send.
+  function waLink(res, t, cname, cphone){
+    var d = cphone.replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 10) d = '91' + d;
+    var out = ['Hi ' + cname + ', thank you for shopping at ' + SHOP.name + '.', '', '*Bill ' + res.orderName + '*',
+      new Date(res.createdAt || Date.now()).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}), ''];
+    cart.forEach(function(l, i){
+      out.push((i+1) + '. ' + l.productTitle + (l.variantTitle ? ' (' + l.variantTitle + ')' : ''));
+      out.push('    ' + l.quantity + ' x ' + money(l.price) + ' = ' + money(l.price*l.quantity));
+    });
+    out.push('');
+    if (t.disc) out.push('Subtotal: ' + money(t.sub), 'Discount' + (t.d.type==='percent' ? ' (' + t.d.value + '%)' : '') + ': -' + money(t.disc));
+    out.push('*Total: ' + money(res.total) + '*', 'Paid by: ' + payment, '', SHOP.website);
+    return 'https://wa.me/' + d + '?text=' + encodeURIComponent(out.join('\n'));
+  }
   // Send the bill to the customer. A WhatsApp problem never affects the saved sale.
   function sendWa(html, summary){
     var show = function(t, again){
