@@ -33,6 +33,13 @@
   .ghost{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 14px;font-size:14px;cursor:pointer;color:var(--plum);white-space:nowrap}
   .ghost:hover{background:var(--gold-soft)}
   .cam{display:none}
+  .ferr{color:var(--bad);font-size:12px}
+  .field.bad{border-color:var(--bad);background:#fff6f5}
+  #camResult{display:none;margin-top:10px;padding:12px;border-radius:10px;text-align:center}
+  #camResult.ok{display:block;background:#e8f4ec;color:var(--ok)}
+  #camResult.err{display:block;background:#fdecea;color:var(--bad)}
+  #camResult b{display:block;font-size:18px;margin-bottom:4px}
+  #camNext{display:none}
   .camBox{width:min(92vw,480px)}
   #camVideo{width:100%;max-height:60vh;border-radius:10px;background:#000;display:block;object-fit:cover}
   @media (max-width: 760px), (pointer: coarse){ .scan .cam{display:block} }
@@ -196,10 +203,12 @@
   </section>
 
   <aside class="panel">
-    <label>Customer name (optional)</label>
-    <input class="field" id="cname">
-    <label>Customer phone (optional)</label>
-    <input class="field" id="cphone" inputmode="tel">
+    <label>Customer name *</label>
+    <input class="field" id="cname" autocomplete="off">
+    <div class="ferr" id="cnameErr"></div>
+    <label>Customer phone *</label>
+    <input class="field" id="cphone" type="tel" inputmode="tel" autocomplete="off">
+    <div class="ferr" id="cphoneErr"></div>
 
     <label>Discount (fill one)</label>
     <div class="disc">
@@ -276,9 +285,11 @@
     <h2>Scan with camera</h2>
     <video id="camVideo" playsinline muted autoplay></video>
     <div id="camHint" class="sub" style="margin-top:8px;min-height:34px">Point the camera at the QR code.</div>
+    <div id="camResult"></div>
+    <div class="row2"><button id="camNext" class="primary">Scan next</button></div>
     <div class="row2">
       <button id="camPhoto">Take photo instead</button>
-      <button id="camClose" class="primary">Done</button>
+      <button id="camClose">Done</button>
     </div>
   </div>
 </div>
@@ -434,22 +445,23 @@
   }
 
   // ---------- scanning ----------
-  function doScan(){
+  function doScan(report){
+    report = report || function(){};
     var code = $('scan').value.trim();
     $('scan').value = '';
     if(!code) return;
     $('picks').style.display = 'none';
     var local = localFind(code);
-    if (local && local.length === 1) { add(local[0]); return; }
-    if (local && local.length > 1) { showPicks(local); return; }
+    if (local && local.length === 1) { add(local[0]); report('added', local[0]); return; }
+    if (local && local.length > 1) { showPicks(local); report('picks'); return; }
     msg('Looking up ' + code + '…', 'ok');
     call('lookupCode', {token: TOKEN, code: code}).then(function(res){
       if (CAT && res.items && res.items.length) loadCatalog(true);
       var items = res.items || [];
-      if(!items.length){ msg('No product found for "' + code + '". Try typing the name, or add it as a custom item.'); beep(false); return; }
-      if(items.length === 1){ add(items[0]); return; }
-      showPicks(items);
-    }).catch(function(err){ msg(err); beep(false); });
+      if(!items.length){ msg('No product found for "' + code + '". Try typing the name, or add it as a custom item.'); beep(false); report('none'); return; }
+      if(items.length === 1){ add(items[0]); report('added', items[0]); return; }
+      showPicks(items); report('picks');
+    }).catch(function(err){ msg(err); beep(false); report('error', err); });
   }
   $('scan').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); doScan(); } });
   $('scanGo').onclick = function(){ doScan(); focusScan(); };
@@ -498,9 +510,11 @@
     });
   }
   // Live camera scanner (falls back to taking a photo)
-  var camStream = null, camTimer = null, camDetector = null, lastCode = '', lastAt = 0, camBusy = false;
+  var camStream = null, camTimer = null, camDetector = null, camBusy = false;
+  var camPaused = false, skipCode = '', skipSeen = 0;   // skipCode: tag just scanned, ignored until it leaves the view
   function camHint(t){ $('camHint').textContent = t; }
   function openCam(){
+    camPaused = false; skipCode = ''; camShow('', '');
     $('camModal').style.display = 'flex'; camHint('Starting camera…');
     $('camVideo').style.display = 'block';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFailed(); return; }
@@ -521,9 +535,9 @@
     camHint('Camera not available. Allow camera access for this site in your browser settings, or tap "Take photo instead".');
   }
   function camTick(){
-    var v = $('camVideo'); if (camBusy || !v.videoWidth) return;
+    var v = $('camVideo'); if (camPaused || camBusy || !v.videoWidth) return;
     camBusy = true;
-    var done = function(code){ camBusy = false; if (code) camGot(code); };
+    var done = function(code){ camBusy = false; if (!camPaused && camStream) camSeen(code); };
     if (camDetector) {
       camDetector.detect(v).then(function(r){ done(r && r.length ? r[0].rawValue : null); }).catch(function(){ done(null); });
     } else {
@@ -534,12 +548,38 @@
       done(r && r.data ? r.data : null);
     }
   }
-  function camGot(code){
+  function camShow(kind, html, button){
+    $('camResult').className = kind; $('camResult').innerHTML = html;
+    $('camNext').style.display = button ? 'block' : 'none'; if (button) $('camNext').textContent = button;
+  }
+  function camSeen(code){
     var now = Date.now();
-    if (code === lastCode && now - lastAt < 2500) return;
-    lastCode = code; lastAt = now;
-    $('scan').value = code; doScan();
-    setTimeout(function(){ camHint(($('msg').textContent || ('Scanned ' + code)) + ' — scan the next piece, or tap Done.'); }, 150);
+    if (skipCode) {
+      if (code === skipCode) { skipSeen = now; camHint('This piece is already added. Move to the next piece.'); return; }
+      if (!code) { if (now - skipSeen > 1200) { skipCode = ''; camHint('Point the camera at the next QR code.'); } return; }
+    }
+    if (code) camGot(code);
+  }
+  // One scan at a time: stop, show the result, wait for "Scan next".
+  function camGot(code){
+    camPaused = true; skipCode = code; $('camVideo').pause();
+    camHint(''); camShow('ok', 'Checking…');
+    $('scan').value = code;
+    doScan(function(result, item){
+      if (result === 'picks') { closeCam(); return; }
+      if (result === 'added') {
+        var line = cart.find(function(l){ return l.variantId === item.variantId; }), n = line ? line.quantity : 1;
+        camShow('ok', '<b>✓ Added' + (n > 1 ? ' again – ' + n + ' on this bill' : '') + '</b>' + esc(item.productTitle) +
+          (item.variantTitle ? ' (' + esc(item.variantTitle) + ')' : '') + '<br>' + money(item.price), 'Scan next');
+      } else {
+        skipCode = '';
+        camShow('err', '<b>Not added</b>' + esc(result === 'none' ? 'No product found for ' + code : item), 'Try again');
+      }
+    });
+  }
+  function camNext(){
+    camShow('', ''); camHint('Point the camera at the next QR code.');
+    skipSeen = Date.now(); $('camVideo').play(); camPaused = false;
   }
   function closeCam(){
     clearInterval(camTimer); camTimer = null;
@@ -548,6 +588,7 @@
   }
   $('camBtn').onclick = openCam;
   $('camClose').onclick = closeCam;
+  $('camNext').onclick = camNext;
   $('camPhoto').onclick = function(){ closeCam(); $('camFile').value = ''; $('camFile').click(); };
   $('camFile').onchange = function(){
     var f = $('camFile').files && $('camFile').files[0]; if (!f) return;
@@ -583,12 +624,21 @@
     beep(true); render(); focusScan();
   }
 
+  // Phones only allow sound after a tap, so one audio context is unlocked on touch and reused.
+  var audio = null;
+  function unlockAudio(){
+    try { audio = audio || new (window.AudioContext||window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch(e) {}
+  }
+  document.addEventListener('touchend', unlockAudio, true);
+  document.addEventListener('click', unlockAudio, true);
   function beep(ok){
     try{
-      var a = new (window.AudioContext||window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
-      o.frequency.value = ok ? 1200 : 300; g.gain.value = 0.08; o.connect(g); g.connect(a.destination);
-      o.start(); o.stop(a.currentTime + (ok ? 0.08 : 0.3));
+      unlockAudio();
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = ok ? 1500 : 300; g.gain.value = 0.25; o.connect(g); g.connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + (ok ? 0.13 : 0.35));
     }catch(e){}
+    try { if (navigator.vibrate) navigator.vibrate(ok ? 80 : [80, 60, 80]); } catch(e) {}
   }
 
   // ---------- custom item ----------
@@ -658,13 +708,24 @@
 
   $('clear').onclick = function(){ if(!cart.length || window.confirm('Clear this bill?')) reset(); };
   function reset(){
-    cart = []; payment = null; $('dpct').value=''; $('damt').value=''; $('cname').value=''; $('cphone').value='';
+    cart = []; payment = null; $('dpct').value=''; $('damt').value=''; $('cname').value=''; $('cphone').value=''; fieldError('cname', ''); fieldError('cphone', '');
     Array.prototype.forEach.call($('pay').children, function(b){ b.classList.remove('on'); });
     msg(''); $('picks').style.display='none'; render(); focusScan();
   }
 
   // ---------- complete ----------
+  function fieldError(id, text){ $(id + 'Err').textContent = text; $(id).classList.toggle('bad', !!text); return !!text; }
+  function checkCustomer(){
+    var digits = $('cphone').value.replace(/\D/g, '');
+    var p = fieldError('cphone', digits.length < 10 || digits.length > 15 ? 'Enter a valid phone number (at least 10 digits).' : '');
+    var n = fieldError('cname', $('cname').value.trim() ? '' : 'Enter the customer name.');
+    if (n || p) setTimeout(function(){ $(n ? 'cname' : 'cphone').focus(); }, 60);
+    return !(n || p);
+  }
+  $('cname').oninput = function(){ fieldError('cname', ''); };
+  $('cphone').oninput = function(){ fieldError('cphone', ''); };
   $('done').onclick = function(){
+    if (!checkCustomer()) return;
     var t = totals();
     $('csum').innerHTML = '<div class="totals" style="border:0;margin:0;padding:0">'+
       '<div><span>Items</span><span>'+t.count+'</span></div>'+
