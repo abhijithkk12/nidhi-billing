@@ -189,8 +189,8 @@
       <button class="ghost" id="addCustom">+ Custom item</button>
       <input type="file" id="camFile" accept="image/*" capture="environment" style="display:none">
     </div>
-    <div class="hint">Scanning the same piece twice adds 1 more. Press Enter to search. Use "+ Custom item" for anything not in Shopify.
-      <span style="float:right"><span id="catinfo">Loading products…</span> · <button class="link" id="catref" style="margin:0;font-size:12px">Refresh products</button></span></div>
+    <div class="hint">
+      <span><span id="catinfo">Loading products…</span> · <button class="link" id="catref" style="margin:0;font-size:12px">Refresh products</button></span></div>
     <div id="msg" class="msg"></div>
     <div id="picks" class="picks"></div>
     <div class="cart">
@@ -198,7 +198,6 @@
         <thead><tr><th></th><th>Item</th><th class="num">Price</th><th>Qty</th><th class="num">Amount</th><th></th></tr></thead>
         <tbody id="lines"></tbody>
       </table>
-      <div id="empty" class="empty">Scan a product to start the bill.</div>
     </div>
   </section>
 
@@ -694,7 +693,6 @@
         '<td class="num"><b>'+money(l.price*l.quantity)+'</b></td>'+
         '<td><button class="x" data-a="x" data-i="'+i+'" title="Remove">×</button></td></tr>';
     }).join('');
-    $('empty').style.display = cart.length ? 'none' : 'block';
     var t = totals();
     $('tcount').textContent = t.count;
     $('tsub').textContent = money(t.sub);
