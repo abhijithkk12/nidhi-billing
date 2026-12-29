@@ -822,15 +822,25 @@
   // Opens the customer's WhatsApp chat with the bill typed in; staff tap Send.
   function waLink(res, t, cname, cphone){
     var d = cphone.replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 10) d = '91' + d;
-    var out = ['Hi ' + cname + ', thank you for shopping at ' + SHOP.name + '.', '', '*Bill ' + res.orderName + '*',
-      new Date(res.createdAt || Date.now()).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}), ''];
+    var clean = function(s){ return String(s || '').replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim(); };
+    var line = '━━━━━━━━━━━━━━━━━━';
+    // Fixed-width row: label on the left, amount on the right.
+    var row = function(label, value){ return label + Array(Math.max(1, 25 - label.length - value.length)).join(' ') + ' ' + value; };
+    var out = ['*' + SHOP.name.toUpperCase() + '*', SHOP.address, line,
+      '*BILL ' + res.orderName + '*',
+      'Date: ' + new Date(res.createdAt || Date.now()).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}),
+      'Customer: ' + clean(cname), line];
     cart.forEach(function(l, i){
-      out.push((i+1) + '. ' + l.productTitle + (l.variantTitle ? ' (' + l.variantTitle + ')' : ''));
-      out.push('    ' + l.quantity + ' x ' + money(l.price) + ' = ' + money(l.price*l.quantity));
+      out.push('*' + (i+1) + '.* ' + clean(l.productTitle) + (l.variantTitle ? ' (' + clean(l.variantTitle) + ')' : ''));
+      out.push('     ' + l.quantity + ' × ' + money(l.price) + ' = *' + money(l.price*l.quantity) + '*');
     });
-    out.push('');
-    if (t.disc) out.push('Subtotal: ' + money(t.sub), 'Discount' + (t.d.type==='percent' ? ' (' + t.d.value + '%)' : '') + ': -' + money(t.disc));
-    out.push('*Total: ' + money(res.total) + '*', 'Paid by: ' + payment, '', SHOP.website);
+    var tot = [row('Items', String(t.count)), row('Subtotal', money(t.sub))];
+    if (t.disc) tot.push(row('Discount' + (t.d.type==='percent' ? ' ' + t.d.value + '%' : ''), '-' + money(t.disc)));
+    tot.push(row('Paid by', payment));
+    out.push(line, '```' + tot.join('\n') + '```', line, '*TOTAL PAID: ' + money(res.total) + '*', line);
+    var saved = cart.reduce(function(s,l){ return s + (l.mrp && l.mrp>l.price ? (l.mrp-l.price)*l.quantity : 0); }, 0) + t.disc;
+    if (saved > 0.5) out.push('_You saved ' + money(saved) + ' on MRP_', '');
+    out.push(SHOP.footer, SHOP.phone, SHOP.website);
     return 'https://wa.me/' + d + '?text=' + encodeURIComponent(out.join('\n'));
   }
   // Send the bill to the customer. A WhatsApp problem never affects the saved sale.
