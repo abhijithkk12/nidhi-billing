@@ -89,6 +89,9 @@
   .modal .box{background:#fff;border-radius:14px;padding:20px;width:380px;max-height:90vh;max-height:calc(100dvh - 16px);overflow:auto}
   .modal h2{margin:0 0 10px;font-size:18px;color:var(--plum)}
   .row2{display:flex;gap:8px;margin-top:14px}
+  .xphoto{display:flex;align-items:center;gap:8px}
+  .xphoto img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none}
+  .xphoto button{height:42px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:15px;cursor:pointer}
   .waBtn{display:block;margin-top:14px;padding:14px;border-radius:9px;background:#128c4a;color:#fff;text-align:center;text-decoration:none;font-size:16px;font-weight:600}
   .row2 button{flex:1;padding:12px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:15px}
   .row2 .primary{background:var(--plum);color:#fff;border-color:var(--plum)}
@@ -280,6 +283,13 @@
     <input class="field" id="xprice" type="number" min="1" step="1">
     <label>Quantity</label>
     <input class="field" id="xqty" type="number" min="1" step="1" value="1">
+    <label>Photo (optional)</label>
+    <div class="xphoto">
+      <img id="ximg" alt="" style="display:none">
+      <button id="xcam" type="button">📷 Take photo</button>
+      <button id="xclr" type="button" style="display:none">Remove</button>
+      <input type="file" id="xfile" accept="image/*" capture="environment" style="display:none">
+    </div>
     <div id="xerr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:6px"></div>
     <div class="row2">
       <button id="xno">Cancel</button>
@@ -659,15 +669,38 @@
 
   // ---------- custom item ----------
   $('addCustom').onclick = function(){
-    $('xname').value=''; $('xprice').value=''; $('xqty').value='1'; $('xerr').textContent='';
+    $('xname').value=''; $('xprice').value=''; $('xqty').value='1'; $('xerr').textContent=''; setCustomPhoto('');
     $('custom').style.display='flex'; setTimeout(function(){ $('xname').focus(); }, 50);
   };
   $('xno').onclick = function(){ $('custom').style.display='none'; focusScan(); };
+  // Photo of a custom item: a small square picture kept with this bill only.
+  var customPhoto = '';
+  function setCustomPhoto(src){
+    customPhoto = src; $('ximg').style.display = $('xclr').style.display = src ? 'block' : 'none';
+    if (src) $('ximg').src = src; else $('ximg').removeAttribute('src');
+    $('xcam').textContent = src ? '📷 Retake' : '📷 Take photo';
+  }
+  $('xcam').onclick = function(){ $('xfile').value = ''; $('xfile').click(); };
+  $('xclr').onclick = function(){ setCustomPhoto(''); };
+  $('xfile').onchange = function(){
+    var f = $('xfile').files && $('xfile').files[0]; if (!f) return;
+    var url = URL.createObjectURL(f), img = new Image();
+    var end = function(err){ URL.revokeObjectURL(url); $('xyes').disabled = false; $('xerr').textContent = err; };
+    $('xyes').disabled = true; $('xerr').textContent = '';
+    img.onload = function(){
+      var s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 320;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 320, 320);
+      setCustomPhoto(c.toDataURL('image/jpeg', 0.8)); end('');
+    };
+    img.onerror = function(){ end('Could not read that photo. Try again.'); };
+    img.src = url;
+  };
   function addCustom(){
+    if ($('xyes').disabled) return;
     var name = $('xname').value.trim(), price = Math.round(Number($('xprice').value)*100)/100, qty = parseInt($('xqty').value,10)||1;
     if(!name){ $('xerr').textContent='Enter the item name.'; return; }
     if(!(price>0)){ $('xerr').textContent='Enter a price.'; return; }
-    cart.push({ key: 'custom-' + (++customSeq), variantId: null, custom: true, productTitle: name, variantTitle: '', price: price, mrp: null, image: '', quantity: Math.max(1, qty) });
+    cart.push({ key: 'custom-' + (++customSeq), variantId: null, custom: true, productTitle: name, variantTitle: '', price: price, mrp: null, image: customPhoto, quantity: Math.max(1, qty) });
     $('custom').style.display='none';
     msg('Added custom item: ' + name, 'ok'); beep(true); render(); focusScan();
   }
