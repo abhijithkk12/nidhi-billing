@@ -77,6 +77,7 @@
   .disc .w{position:relative}
   .disc .w span{position:absolute;right:10px;top:9px;color:var(--muted);font-size:14px}
   .pay{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .pay.two{grid-template-columns:1fr 1fr}
   .pay button{padding:12px 0;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:15px;cursor:pointer}
   .pay button.on{background:var(--plum);color:#fff;border-color:var(--plum)}
   .totals{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;font-size:14px}
@@ -229,6 +230,9 @@
       <div class="w"><input class="field" id="dpct" type="number" min="0" max="100" step="1" placeholder="Discount %"><span>%</span></div>
       <div class="w"><input class="field" id="damt" type="number" min="0" step="1" placeholder="Discount ₹"><span>₹</span></div>
     </div>
+
+    <label>Sale type</label>
+    <div class="pay two" id="stype"><button data-s="instore" class="on">In-store</button><button data-s="online">Online</button></div>
 
     <label>Payment</label>
     <div class="pay" id="pay"></div>
@@ -759,10 +763,19 @@
 
   $('clear').onclick = function(){ if(!cart.length || window.confirm('Clear this bill?')) reset(); };
   function reset(){
-    cart = []; payment = null; $('dpct').value=''; $('damt').value=''; $('cname').value=''; $('cphone').value=''; $('onote').value=''; fieldError('cname', ''); fieldError('cphone', '');
+    cart = []; payment = null; $('dpct').value=''; $('damt').value=''; $('cname').value=''; $('cphone').value=''; $('onote').value=''; setSaleType('instore'); fieldError('cname', ''); fieldError('cphone', '');
     Array.prototype.forEach.call($('pay').children, function(b){ b.classList.remove('on'); });
     msg(''); $('picks').style.display='none'; render(); focusScan();
   }
+
+  // ---------- in-store / online ----------
+  var saleType = 'instore';
+  function setSaleType(s){
+    saleType = s;
+    Array.prototype.forEach.call($('stype').children, function(b){ b.classList.toggle('on', b.getAttribute('data-s') === s); });
+    $('onote').placeholder = s === 'online' ? 'Delivery address, instructions…' : 'Not shown to the customer';
+  }
+  $('stype').onclick = function(e){ var b = e.target.closest('button'); if (b) setSaleType(b.getAttribute('data-s')); };
 
   // ---------- complete ----------
   function fieldError(id, text){ $(id + 'Err').textContent = text; $(id).classList.toggle('bad', !!text); return !!text; }
@@ -782,7 +795,8 @@
       '<div><span>Items</span><span>'+t.count+'</span></div>'+
       (t.disc?'<div><span>Discount</span><span>− '+money(t.disc)+'</span></div>':'')+
       '<div class="grand"><span>Total</span><span>'+money(t.total)+'</span></div>'+
-      '<div><span>Payment</span><b>'+esc(payment)+'</b></div></div>';
+      '<div><span>Payment</span><b>'+esc(payment)+'</b></div>'+
+      '<div><span>Sale type</span><b>'+(saleType==='online' ? 'Online – to be shipped' : 'In-store')+'</b></div></div>';
     $('confirm').style.display='flex';
   };
   $('cno').onclick = function(){ $('confirm').style.display='none'; focusScan(); };
@@ -796,14 +810,14 @@
       lines: cart.map(function(l){ return l.custom ? {title:l.productTitle, quantity:l.quantity, price:l.price} : {variantId:l.variantId, quantity:l.quantity, price:l.price}; }),
       discountType: t.d.type, discountValue: t.d.value,
       payment: payment, customerName: cname, customerPhone: cphone,
-      note: $('onote').value.trim()
+      note: $('onote').value.trim(), saleType: saleType
     };
     call('completeSale', sale).then(function(res){
       lastBill = buildBill(res, t);
       $('receipt').innerHTML = lastBill;
       $('swa').href = waLink(res, t, cname, cphone);
       $('stitle').textContent = 'Sale saved · ' + res.orderName;
-      $('ssum').innerHTML = 'Recorded in Shopify and stock reduced.<br>Total ' + money(res.total) + ' · ' + esc(payment) + '<br><span id="drive">Saving bill to Google Drive…</span><br><span id="wa"></span>';
+      $('ssum').innerHTML = 'Recorded in Shopify and stock reduced.' + (sale.saleType==='online' ? '<br><b>Online order: open in Shopify, waiting to be fulfilled.</b>' : '') + '<br>Total ' + money(res.total) + ' · ' + esc(payment) + '<br><span id="drive">Saving bill to Google Drive…</span><br><span id="wa"></span>';
       $('saved').style.display = 'flex';
       $('reprint').style.display = 'inline';
       setTimeout(function(){ window.print(); }, 300);
