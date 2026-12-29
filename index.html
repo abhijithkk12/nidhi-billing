@@ -763,15 +763,16 @@
       lastBill = buildBill(res, t);
       $('receipt').innerHTML = lastBill;
       $('stitle').textContent = 'Sale saved · ' + res.orderName;
-      $('ssum').innerHTML = 'Recorded in Shopify and stock reduced.<br>Total ' + money(res.total) + ' · ' + esc(payment) + '<br><span id="drive">Saving bill to Google Drive…</span>';
+      $('ssum').innerHTML = 'Recorded in Shopify and stock reduced.<br>Total ' + money(res.total) + ' · ' + esc(payment) + '<br><span id="drive">Saving bill to Google Drive…</span><br><span id="wa"></span>';
       $('saved').style.display = 'flex';
       $('reprint').style.display = 'inline';
       setTimeout(function(){ window.print(); }, 300);
       var summary = {
         orderName: res.orderName, orderId: res.orderId, payment: payment, customerName: cname, customerPhone: cphone,
         items: cart.map(function(l){ return l.productTitle + (l.variantTitle?' ('+l.variantTitle+')':'') + ' x' + l.quantity; }).join('; '),
-        itemCount: t.count, subtotal: t.sub, discount: t.disc, total: res.total
+        itemCount: t.count, subtotal: t.sub, discount: t.disc, total: res.total, totalText: money(res.total)
       };
+      sendWa(lastBill, summary);
       call('saveBill', {token: TOKEN, html: lastBill, summary: summary}).then(function(){
         var el = $('drive'); if (el) el.textContent = 'Bill saved to Google Drive.';
       }).catch(function(err){
@@ -782,6 +783,21 @@
       beep(false);
     }).then(function(){ busy = false; $('cyes').disabled = false; render(); });
   };
+  // Send the bill to the customer. A WhatsApp problem never affects the saved sale.
+  function sendWa(html, summary){
+    var show = function(t, again){
+      var el = $('wa'); if (!el || lastBill !== html) return;
+      el.textContent = t;
+      if (again) {
+        var b = document.createElement('button'); b.className = 'link'; b.textContent = 'Try again';
+        b.onclick = function(){ sendWa(html, summary); }; el.appendChild(document.createTextNode(' ')); el.appendChild(b);
+      }
+    };
+    show('Sending bill on WhatsApp…');
+    call('sendWhatsApp', {token: TOKEN, html: html, summary: summary}).then(function(r){
+      show(r && r.sent ? '✓ Bill sent on WhatsApp to ' + summary.customerPhone : '');
+    }).catch(function(err){ show('WhatsApp not sent: ' + String(err).replace(/^(Error: )?(WhatsApp: )?/, ''), true); });
+  }
   $('sprint').onclick = function(){ window.print(); };
   $('snew').onclick = function(){ $('saved').style.display='none'; reset(); };
   $('reprint').onclick = function(){ if(lastBill){ $('receipt').innerHTML = lastBill; window.print(); } };
