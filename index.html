@@ -72,9 +72,6 @@
   .empty{color:var(--muted);text-align:center;padding:50px 10px}
   label{font-size:12px;color:var(--muted);display:block;margin:10px 0 4px}
   .field{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
-  .later{display:flex;align-items:center;gap:8px;font-size:13px;margin:12px 0}
-  .later input{width:18px;height:18px;flex:none}
-  select.field{background:#fff}
   .note{display:block;resize:vertical;font-family:inherit}
   .disc{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .disc .w{position:relative}
@@ -230,19 +227,6 @@
     <label>Customer phone *</label>
     <input class="field" id="cphone" type="tel" inputmode="tel" autocomplete="off">
     <div class="ferr" id="cphoneErr"></div>
-    <div id="addrBox" style="display:none">
-      <label>Delivery address *</label>
-      <textarea class="field note" id="aline" rows="3" maxlength="240" placeholder="House, street, area (you can paste the full address)"></textarea>
-      <div class="ferr" id="alineErr"></div>
-      <div class="disc">
-        <div><label>City *</label><input class="field" id="acity" maxlength="60" autocomplete="off"><div class="ferr" id="acityErr"></div></div>
-        <div><label>PIN code *</label><input class="field" id="azip" inputmode="numeric" maxlength="7" autocomplete="off"><div class="ferr" id="azipErr"></div></div>
-      </div>
-      <label>State *</label>
-      <select class="field" id="astate"></select>
-      <div class="ferr" id="astateErr"></div>
-      <label class="later"><input type="checkbox" id="alater"> Add address later, or outside India (write it in the note)</label>
-    </div>
     <label>Order note (optional, only for Shopify)</label>
     <textarea class="field note" id="onote" rows="2" maxlength="500" placeholder="Not shown to the customer"></textarea>
 
@@ -792,7 +776,7 @@
 
   $('clear').onclick = function(){ if(!cart.length || window.confirm('Clear this bill?')) reset(); };
   function reset(){
-    cart = []; payment = null; $('dpct').value=''; $('damt').value=''; $('cname').value=''; $('cphone').value=''; $('onote').value=''; clearAddress(); fieldError('cname', ''); fieldError('cphone', '');
+    cart = []; payment = null; $('dpct').value=''; $('damt').value=''; $('cname').value=''; $('cphone').value=''; $('onote').value=''; fieldError('cname', ''); fieldError('cphone', '');
     Array.prototype.forEach.call($('pay').children, function(b){ b.classList.remove('on'); });
     msg(''); $('picks').style.display='none'; render(); focusScan();
   }
@@ -802,40 +786,7 @@
   function setSaleType(s){
     saleType = s;
     Array.prototype.forEach.call($('stype').children, function(b){ b.classList.toggle('on', b.getAttribute('data-s') === s); });
-    $('addrBox').style.display = s === 'online' ? 'block' : 'none';
-  }
-  // ---------- delivery address (online bills) ----------
-  var STATES = 'AN|Andaman and Nicobar Islands,AP|Andhra Pradesh,AR|Arunachal Pradesh,AS|Assam,BR|Bihar,CH|Chandigarh,CG|Chhattisgarh,DN|Dadra and Nagar Haveli,DD|Daman and Diu,DL|Delhi,GA|Goa,GJ|Gujarat,HR|Haryana,HP|Himachal Pradesh,JK|Jammu and Kashmir,JH|Jharkhand,KA|Karnataka,KL|Kerala,LA|Ladakh,LD|Lakshadweep,MP|Madhya Pradesh,MH|Maharashtra,MN|Manipur,ML|Meghalaya,MZ|Mizoram,NL|Nagaland,OR|Odisha,PY|Puducherry,PB|Punjab,RJ|Rajasthan,SK|Sikkim,TN|Tamil Nadu,TS|Telangana,TR|Tripura,UP|Uttar Pradesh,UK|Uttarakhand,WB|West Bengal'
-    .split(',').map(function(x){ return x.split('|'); });
-  $('astate').innerHTML = '<option value="">Choose state</option>' + STATES.map(function(s){ return '<option value="'+s[0]+'">'+s[1]+'</option>'; }).join('');
-  var ADDR = ['aline','acity','azip','astate'];
-  function clearAddress(){ ADDR.forEach(function(id){ $(id).value = ''; fieldError(id, ''); }); $('alater').checked = false; lockAddress(); }
-  function lockAddress(){ ADDR.forEach(function(id){ $(id).disabled = $('alater').checked; if ($('alater').checked) fieldError(id, ''); }); }
-  $('alater').onchange = lockAddress;
-  // A pasted full address: move the PIN code and state into their own boxes.
-  $('aline').onchange = function(){
-    var t = $('aline').value, pin = t.match(/\b([1-9]\d{2})\s?(\d{3})\b(?!\d)/);
-    if (!pin) return;
-    if (!$('azip').value) { $('azip').value = pin[1] + pin[2]; fieldError('azip', ''); }
-    var st = STATES.filter(function(s){ return new RegExp('\\b' + s[1].replace(/ /g, '\\s*') + '\\b(?=[\\s,.-]*' + pin[0] + ')', 'i').test(t); })[0];
-    if (st && !$('astate').value) { $('astate').value = st[0]; fieldError('astate', ''); }
-    var cut = t.replace(pin[0], ' ');
-    if (st) cut = cut.replace(new RegExp('\\b' + st[1].replace(/ /g, '\\s*') + '\\b(?=[\\s,.-]*(india)?[\\s,.-]*$)', 'i'), ' ');
-    $('aline').value = cut.replace(/[\s,.-]*\bindia\b[\s,.-]*$/i, '').replace(/[\s,.-]+$/, '').replace(/[ \t]+/g, ' ').trim();
-  };
-  ADDR.forEach(function(id){ $(id).addEventListener('input', function(){ fieldError(id, ''); }); });
-  function checkAddress(){
-    if (saleType !== 'online' || $('alater').checked) return '';
-    var bad = [];
-    [['aline', $('aline').value.trim().length > 4, 'Enter the delivery address.'],
-     ['acity', $('acity').value.trim(), 'Enter the city.'],
-     ['azip', /^[1-9]\d{5}$/.test($('azip').value.replace(/\s/g, '')), 'Enter the 6-digit PIN code.'],
-     ['astate', $('astate').value, 'Choose the state.']].forEach(function(c){ if (fieldError(c[0], c[1] ? '' : c[2])) bad.push(c[0]); });
-    return bad[0] || '';
-  }
-  function getAddress(){
-    return saleType === 'online' && !$('alater').checked
-      ? { address: $('aline').value.trim(), city: $('acity').value.trim(), zip: $('azip').value.replace(/\s/g, ''), state: $('astate').value } : null;
+    $('onote').placeholder = s === 'online' ? 'Delivery address, instructions…' : 'Not shown to the customer';
   }
   // Asked when the app opens and before every new bill (never in the middle of one).
   function askType(){
@@ -855,9 +806,8 @@
     var digits = $('cphone').value.replace(/\D/g, '');
     var p = fieldError('cphone', digits.length < 10 || digits.length > 15 ? 'Enter a valid phone number (at least 10 digits).' : '');
     var n = fieldError('cname', $('cname').value.trim() ? '' : 'Enter the customer name.');
-    var a = checkAddress();
-    if (n || p || a) setTimeout(function(){ $(n ? 'cname' : p ? 'cphone' : a).focus(); }, 60);
-    return !(n || p || a);
+    if (n || p) setTimeout(function(){ $(n ? 'cname' : 'cphone').focus(); }, 60);
+    return !(n || p);
   }
   $('cname').oninput = function(){ fieldError('cname', ''); };
   $('cphone').oninput = function(){ fieldError('cphone', ''); };
@@ -869,8 +819,7 @@
       (t.disc?'<div><span>Discount</span><span>− '+money(t.disc)+'</span></div>':'')+
       '<div class="grand"><span>Total</span><span>'+money(t.total)+'</span></div>'+
       '<div><span>Payment</span><b>'+esc(payment)+'</b></div>'+
-      '<div><span>Sale type</span><b>'+(saleType==='online' ? 'Online – to be shipped' : 'In-store')+'</b></div>'+
-      (saleType==='online' ? '<div><span>Deliver to</span><b>'+(getAddress() ? esc(getAddress().city + ' ' + getAddress().zip) : 'Address to be added')+'</b></div>' : '')+'</div>';
+      '<div><span>Sale type</span><b>'+(saleType==='online' ? 'Online – to be shipped' : 'In-store')+'</b></div></div>';
     $('confirm').style.display='flex';
   };
   $('cno').onclick = function(){ $('confirm').style.display='none'; focusScan(); };
@@ -884,14 +833,14 @@
       lines: cart.map(function(l){ return l.custom ? {title:l.productTitle, quantity:l.quantity, price:l.price} : {variantId:l.variantId, quantity:l.quantity, price:l.price}; }),
       discountType: t.d.type, discountValue: t.d.value,
       payment: payment, customerName: cname, customerPhone: cphone,
-      note: $('onote').value.trim(), saleType: saleType, address: getAddress()
+      note: $('onote').value.trim(), saleType: saleType
     };
     call('completeSale', sale).then(function(res){
       lastBill = buildBill(res, t);
       $('receipt').innerHTML = lastBill;
       $('swa').href = waLink(res, t, cname, cphone);
       $('stitle').textContent = 'Sale saved · ' + res.orderName;
-      $('ssum').innerHTML = 'Recorded in Shopify and stock reduced.' + (sale.saleType==='online' ? '<br><b>Online order: open in Shopify, waiting to be fulfilled.</b>' + (sale.address ? '' : '<br>Add the delivery address in Shopify.') + (res.customerLinked === false ? '<br>The customer was not added in Shopify.' : '') : '') + '<br>Total ' + money(res.total) + ' · ' + esc(payment) + '<br><span id="drive">Saving bill to Google Drive…</span><br><span id="wa"></span>';
+      $('ssum').innerHTML = 'Recorded in Shopify and stock reduced.' + (sale.saleType==='online' ? '<br><b>Online order: open in Shopify, waiting to be fulfilled.</b>' : '') + '<br>Total ' + money(res.total) + ' · ' + esc(payment) + '<br><span id="drive">Saving bill to Google Drive…</span><br><span id="wa"></span>';
       $('saved').style.display = 'flex';
       $('reprint').style.display = 'inline';
       setTimeout(function(){ window.print(); }, 300);
